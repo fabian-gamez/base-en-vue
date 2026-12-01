@@ -2,65 +2,94 @@
 <script setup>
 import { ref } from 'vue'
 
-// Importar los componentes
 import LoginForm from './components/LoginForm.vue'
 import PerfilUsuario from './components/PerfilUsuario.vue'
 import ListaItems from './components/ListaItems.vue'
 import DetalleItem from './components/DetalleItem.vue'
+import FormularioItem from './components/FormularioItem.vue'
 
-// Recuperar el token guardado
 const token = ref(localStorage.getItem('token'))
-
-// Guardar el ID del producto seleccionado
 const itemSeleccionado = ref(null)
+const mostrarFormulario = ref(false)
+const itemEditando = ref(null)
+const recargarPerfil = ref(0)
+const recargarLista = ref(0)
 
-// Iniciar sesión
 function alIniciarSesion(nuevoToken) {
     token.value = nuevoToken
 }
 
-// Cerrar sesión
 function alCerrarSesion() {
     localStorage.removeItem('token')
     token.value = null
     itemSeleccionado.value = null
+    cerrarFormulario()
 }
 
-// Mostrar detalle del producto seleccionado
 function verDetalle(id) {
     itemSeleccionado.value = id
 }
 
-// Regresar a la lista de productos
 function volverALista() {
     itemSeleccionado.value = null
+}
+
+function nuevoItem() {
+    itemEditando.value = null
+    mostrarFormulario.value = true
+}
+
+function editarItem(item) {
+    itemEditando.value = item
+    mostrarFormulario.value = true
+}
+
+function cerrarFormulario() {
+    mostrarFormulario.value = false
+    itemEditando.value = null
+}
+
+function alGuardar() {
+    cerrarFormulario()
+    recargarPerfil.value++
+    recargarLista.value++
+}
+
+function alEliminar() {
+    recargarPerfil.value++
 }
 </script>
 
 <template>
-    <!-- Mostrar el perfil cuando existe sesión -->
     <template v-if="token">
-
         <PerfilUsuario
+            :key="recargarPerfil"
             @sesion-cerrada="alCerrarSesion"
         />
 
-        <!-- Mostrar detalle si seleccionamos un producto -->
+        <FormularioItem
+            v-if="mostrarFormulario"
+            :item="itemEditando"
+            @guardado="alGuardar"
+            @cancelar="cerrarFormulario"
+        />
+
         <DetalleItem
-            v-if="itemSeleccionado !== null"
+            v-else-if="itemSeleccionado !== null"
             :id="itemSeleccionado"
             @volver="volverALista"
         />
 
-        <!-- Mostrar lista cuando no hay producto seleccionado -->
         <ListaItems
             v-else
+            :key="recargarLista"
             @ver-detalle="verDetalle"
+            @nuevo="nuevoItem"
+            @editar="editarItem"
+            @eliminado="alEliminar"
         />
-
     </template>
 
-    <!-- Mostrar el formulario si no existe sesión -->
     <LoginForm
         v-else
         @sesion-iniciada="alIniciarSesion"

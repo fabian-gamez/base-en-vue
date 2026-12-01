@@ -1,67 +1,101 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { obtenerItems } from '../services/api.js'
+import { obtenerItems, eliminarItem } from '../services/api.js'
 
-// Evento para mostrar el detalle de un producto
-const emit = defineEmits(['ver-detalle'])
+const emit = defineEmits([
+    'ver-detalle',
+    'nuevo',
+    'editar',
+    'eliminado'
+])
 
-// Variables
 const items = ref([])
 const meta = ref(null)
 const busqueda = ref('')
+const filtro = ref('')
 const pagina = ref(1)
 const cargando = ref(true)
+const eliminando = ref(false)
 const error = ref('')
 
-// Consultar productos en Rubrika
 async function cargarItems() {
     cargando.value = true
     error.value = ''
 
     try {
         const respuesta = await obtenerItems(
-            busqueda.value,
+            filtro.value,
             pagina.value
         )
 
         items.value = respuesta.data
         meta.value = respuesta.meta
-
     } catch (e) {
         error.value = e.message
-
     } finally {
         cargando.value = false
     }
 }
 
-// Buscar por nombre desde la página 1
 function buscar() {
+    filtro.value = busqueda.value.trim()
     pagina.value = 1
     cargarItems()
 }
 
-// Limpiar la búsqueda
 function limpiarBusqueda() {
     busqueda.value = ''
-    buscar()
+    filtro.value = ''
+    pagina.value = 1
+    cargarItems()
 }
 
-// Cambiar de página
 function irAPagina(numero) {
+    if (cargando.value) return
+
     pagina.value = numero
     cargarItems()
 }
 
-// Cargar los productos al abrir el componente
+async function borrar(item) {
+    if (eliminando.value) return
+
+    const confirmado = window.confirm(
+        `¿Eliminar "${item.name}"? Esta acción no se puede deshacer.`
+    )
+
+    if (!confirmado) return
+
+    eliminando.value = true
+    error.value = ''
+
+    try {
+        await eliminarItem(item.id)
+
+        if (items.value.length === 1 && pagina.value > 1) {
+            pagina.value--
+        }
+
+        await cargarItems()
+        emit('eliminado')
+    } catch (e) {
+        error.value = e.message
+    } finally {
+        eliminando.value = false
+    }
+}
+
 onMounted(cargarItems)
 </script>
 
 <template>
     <h2>Mis items</h2>
 
-    <!-- Buscador -->
+    <button type="button" @click="emit('nuevo')">
+        + Nuevo item
+    </button>
+
     <form @submit.prevent="buscar">
         <input
             v-model="busqueda"
@@ -69,82 +103,98 @@ onMounted(cargarItems)
             placeholder="Buscar por nombre"
         />
 
-        <button type="submit">Buscar</button>
+        <button type="submit" :disabled="cargando">
+            Buscar
+        </button>
 
         <button
             type="button"
+            :disabled="cargando"
             @click="limpiarBusqueda"
         >
             Limpiar
         </button>
     </form>
 
-    <!-- Estados -->
     <p v-if="cargando">Cargando items...</p>
 
-    <p v-else-if="error">
+    <p v-if="error" role="alert">
         Error: {{ error }}
     </p>
 
-    <p v-else-if="items.length === 0">
+    <p v-if="!cargando && !error && items.length === 0">
         No hay items para mostrar.
     </p>
 
-    <!-- Tabla -->
-    <template v-else>
-        <table border="1">
-            <thead>
-                <tr>
-                    <th>Nombre</th>
-                    <th>Precio</th>
-                    <th>Cantidad</th>
-                    <th>Acciones</th>
-                </tr>
-            </thead>
+    <table
+        v-if="!cargando && items.length > 0"
+        border="1"
+    >
+        <thead>
+            <tr>
+                <th>Nombre</th>
+                <th>Precio</th>
+                <th>Cantidad</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
 
-            <tbody>
-                <tr
-                    v-for="item in items"
-                    :key="item.id"
-                >
-                    <td>{{ item.name }}</td>
+        <tbody>
+            <tr v-for="item in items" :key="item.id">
+                <td>{{ item.name }}</td>
 
-                    <td>
-                        ${{ Number(item.price).toFixed(2) }}
-                    </td>
+                <td>
+                    ${{ Number(item.price).toFixed(2) }}
+                </td>
 
-                    <td>{{ item.quantity }}</td>
+                <td>{{ item.quantity }}</td>
 
-                    <td>
-                        <button
-                            @click="emit('ver-detalle', item.id)"
-                        >
-                            Ver detalle
-                        </button>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+                <td>
+                    <button
+                        type="button"
+                        @click="emit('ver-detalle', item.id)"
+                    >
+                        Ver detalle
+                    </button>
 
-        <!-- Paginación -->
-        <p v-if="meta">
-            <button
-                :disabled="pagina <= 1"
-                @click="irAPagina(pagina - 1)"
-            >
-                Anterior
-            </button>
+                    <button
+                        type="button"
+                        @click="emit('editar', item)"
+                    >
+                        Editar
+                    </button>
 
-            Página {{ meta.page }}
-            de {{ meta.total_pages }}
-            ({{ meta.total }} items)
+                    <button
+                        type="button"
+                        :disabled="eliminando"
+                        @click="borrar(item)"
+                    >
+                        Eliminar
+                    </button>
+                </td>
+            </tr>
+        </tbody>
+    </table>
 
-            <button
-                :disabled="pagina >= meta.total_pages"
-                @click="irAPagina(pagina + 1)"
-            >
-                Siguiente
-            </button>
-        </p>
-    </template>
+    <p v-if="!cargando && meta">
+        <button
+            type="button"
+            :disabled="pagina <= 1"
+            @click="irAPagina(pagina - 1)"
+        >
+            Anterior
+        </button>
+
+        Página {{ meta.page }}
+        de {{ meta.total_pages }}
+        ({{ meta.total }} items)
+
+        <button
+            type="button"
+            :disabled="pagina >= meta.total_pages"
+            @click="irAPagina(pagina + 1)"
+        >
+            Siguiente
+        </button>
+    </p>
 </template>
