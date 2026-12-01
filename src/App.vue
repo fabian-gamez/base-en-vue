@@ -1,30 +1,66 @@
 
 <script setup>
 import { ref } from 'vue'
+
+// Importar los componentes
 import LoginForm from './components/LoginForm.vue'
 import PerfilUsuario from './components/PerfilUsuario.vue'
+import ListaItems from './components/ListaItems.vue'
+import DetalleItem from './components/DetalleItem.vue'
 
-// Leer el token guardado en el navegador
+// Recuperar el token guardado
 const token = ref(localStorage.getItem('token'))
 
-// Se ejecuta cuando el usuario inicia sesión
+// Guardar el ID del producto seleccionado
+const itemSeleccionado = ref(null)
+
+// Iniciar sesión
 function alIniciarSesion(nuevoToken) {
     token.value = nuevoToken
 }
 
-// Se ejecuta cuando el usuario cierra sesión
+// Cerrar sesión
 function alCerrarSesion() {
     localStorage.removeItem('token')
     token.value = null
+    itemSeleccionado.value = null
+}
+
+// Mostrar detalle del producto seleccionado
+function verDetalle(id) {
+    itemSeleccionado.value = id
+}
+
+// Regresar a la lista de productos
+function volverALista() {
+    itemSeleccionado.value = null
 }
 </script>
 
 <template>
-    <PerfilUsuario
-        v-if="token"
-        @sesion-cerrada="alCerrarSesion"
-    />
+    <!-- Mostrar el perfil cuando existe sesión -->
+    <template v-if="token">
 
+        <PerfilUsuario
+            @sesion-cerrada="alCerrarSesion"
+        />
+
+        <!-- Mostrar detalle si seleccionamos un producto -->
+        <DetalleItem
+            v-if="itemSeleccionado !== null"
+            :id="itemSeleccionado"
+            @volver="volverALista"
+        />
+
+        <!-- Mostrar lista cuando no hay producto seleccionado -->
+        <ListaItems
+            v-else
+            @ver-detalle="verDetalle"
+        />
+
+    </template>
+
+    <!-- Mostrar el formulario si no existe sesión -->
     <LoginForm
         v-else
         @sesion-iniciada="alIniciarSesion"
