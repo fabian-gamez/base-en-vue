@@ -1,7 +1,8 @@
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { obtenerItems, eliminarItem } from '../services/api.js'
+import { enLinea } from '../services/conexion.js'
 
 const emit = defineEmits([
     'ver-detalle',
@@ -59,13 +60,15 @@ function irAPagina(numero) {
 }
 
 async function borrar(item) {
-    if (eliminando.value) return
+    if (!enLinea.value || eliminando.value) return
 
     const confirmado = window.confirm(
         `¿Eliminar "${item.name}"? Esta acción no se puede deshacer.`
     )
 
     if (!confirmado) return
+
+    if (!enLinea.value) return
 
     eliminando.value = true
     error.value = ''
@@ -86,15 +89,29 @@ async function borrar(item) {
     }
 }
 
+watch(enLinea, (hayConexion) => {
+    if (hayConexion) {
+        cargarItems()
+    }
+})
+
 onMounted(cargarItems)
 </script>
 
 <template>
     <h2>Mis items</h2>
 
-    <button type="button" @click="emit('nuevo')">
+    <button
+        type="button"
+        :disabled="!enLinea"
+        @click="emit('nuevo')"
+    >
         + Nuevo item
     </button>
+
+    <p v-if="!enLinea">
+        Para crear, editar o eliminar necesitas conexión.
+    </p>
 
     <form @submit.prevent="buscar">
         <input
@@ -116,7 +133,9 @@ onMounted(cargarItems)
         </button>
     </form>
 
-    <p v-if="cargando">Cargando items...</p>
+    <p v-if="cargando">
+        Cargando items...
+    </p>
 
     <p v-if="error" role="alert">
         Error: {{ error }}
@@ -159,6 +178,7 @@ onMounted(cargarItems)
 
                     <button
                         type="button"
+                        :disabled="!enLinea"
                         @click="emit('editar', item)"
                     >
                         Editar
@@ -166,7 +186,7 @@ onMounted(cargarItems)
 
                     <button
                         type="button"
-                        :disabled="eliminando"
+                        :disabled="!enLinea || eliminando"
                         @click="borrar(item)"
                     >
                         Eliminar
@@ -179,7 +199,7 @@ onMounted(cargarItems)
     <p v-if="!cargando && meta">
         <button
             type="button"
-            :disabled="pagina <= 1"
+            :disabled="pagina <= 1 || cargando"
             @click="irAPagina(pagina - 1)"
         >
             Anterior
@@ -191,7 +211,7 @@ onMounted(cargarItems)
 
         <button
             type="button"
-            :disabled="pagina >= meta.total_pages"
+            :disabled="pagina >= meta.total_pages || cargando"
             @click="irAPagina(pagina + 1)"
         >
             Siguiente

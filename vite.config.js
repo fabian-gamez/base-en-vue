@@ -46,6 +46,26 @@ export default defineConfig({
                         purpose: 'maskable'
                     }
                 ]
+            },
+            workbox: {
+                runtimeCaching: [
+                    {
+                        urlPattern: /^https:\/\/rubrika\.mx\/api\/v1\/(me|items)(?:\/|\?|$)/,
+                        method: 'GET',
+                        handler: 'NetworkFirst',
+                        options: {
+                            cacheName: 'api-rubrika',
+                            networkTimeoutSeconds: 5,
+                            expiration: {
+                                maxEntries: 100,
+                                maxAgeSeconds: 60 * 60 * 24
+                            },
+                            cacheableResponse: {
+                                statuses: [200]
+                            }
+                        }
+                    }
+                ]
             }
         })
     ]
