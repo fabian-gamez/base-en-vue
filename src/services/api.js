@@ -9,7 +9,7 @@ export async function obtenerToken(correo, licencia) {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Accept': 'application/json'
+                Accept: 'application/json'
             },
             body: JSON.stringify({
                 email: correo,
@@ -23,9 +23,14 @@ export async function obtenerToken(correo, licencia) {
     const datos = await respuesta.json()
 
     if (!respuesta.ok) {
-        throw new Error(
-            datos.message || datos.error || 'No se pudo obtener el token'
+        const error = new Error(
+            datos.message ||
+            datos.error ||
+            'No se pudo obtener el token'
         )
+
+        error.status = respuesta.status
+        throw error
     }
 
     return datos
@@ -35,7 +40,12 @@ async function peticionConToken(ruta, opciones = {}) {
     const token = localStorage.getItem('token')
 
     if (!token) {
-        throw new Error('No hay token guardado. Inicia sesión primero.')
+        const error = new Error(
+            'No hay token guardado. Inicia sesión primero.'
+        )
+
+        error.status = 401
+        throw error
     }
 
     let respuesta
@@ -61,9 +71,12 @@ async function peticionConToken(ruta, opciones = {}) {
     if (respuesta.status === 401) {
         localStorage.removeItem('token')
 
-        throw new Error(
+        const error = new Error(
             'Tu token no es válido o ya expiró. Vuelve a iniciar sesión.'
         )
+
+        error.status = 401
+        throw error
     }
 
     if (respuesta.status === 204) {
@@ -74,10 +87,13 @@ async function peticionConToken(ruta, opciones = {}) {
 
     if (!respuesta.ok) {
         const error = new Error(
-            datos.error || datos.message || `Error ${respuesta.status}`
+            datos.error ||
+            datos.message ||
+            `Error ${respuesta.status}`
         )
 
         error.detalles = datos.details || {}
+        error.status = respuesta.status
 
         throw error
     }
